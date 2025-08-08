@@ -1,0 +1,150 @@
+import tkinter as tk
+from tkinter import messagebox, simpledialog, ttk
+import csv
+import os
+
+# Sample mock questions
+questions = [
+    {
+        "question": "What is the capital of India?",
+        "options": ["Mumbai", "New Delhi", "Chennai", "Kolkata"],
+        "answer": "New Delhi"
+    },
+    {
+        "question": "Which planet is known as the Red Planet?",
+        "options": ["Earth", "Mars", "Jupiter", "Saturn"],
+        "answer": "Mars"
+    },
+    {
+        "question": "Who was the first President of India?",
+        "options": ["Dr. Rajendra Prasad", "Jawaharlal Nehru", "APJ Abdul Kalam", "R. Venkataraman"],
+        "answer": "Dr. Rajendra Prasad"
+    }
+]
+
+LEADERBOARD_FILE = "leaderboard.csv"
+
+class QuizApp:
+    def __init__(self, master):
+        self.master = master
+        self.master.title("TestLine - Student Mock Test")
+        self.master.geometry("700x500")
+        self.master.config(bg="#f0f8ff")
+
+        # Prompt for student name
+        self.name = simpledialog.askstring("Student Name", "Enter your name:")
+        if not self.name:
+            self.name = "Anonymous"
+
+        self.qn_index = 0
+        self.score = 0
+        self.user_answers = []
+
+        self.create_widgets()
+        self.load_question()
+
+    def create_widgets(self):
+        # Header with logo and title
+        header_frame = tk.Frame(self.master, bg="#007acc")
+        header_frame.pack(fill="x")
+
+        try:
+            self.logo = tk.PhotoImage(file="logo.png")
+            logo_label = tk.Label(header_frame, image=self.logo, bg="#007acc")
+            logo_label.pack(side="left", padx=10, pady=5)
+        except Exception as e:
+            print("Logo not found or invalid format:", e)
+
+        title_label = tk.Label(header_frame, text="📝 TestLine", font=("Arial", 20, "bold"), bg="#007acc", fg="white")
+        title_label.pack(side="left", padx=10)
+
+        # Question Frame
+        self.question_frame = tk.Frame(self.master, bg="#f0f8ff", pady=20)
+        self.question_frame.pack(expand=True)
+
+        self.question_label = tk.Label(self.question_frame, text="", font=("Arial", 16), wraplength=600, bg="#f0f8ff")
+        self.question_label.pack(pady=10)
+
+        self.var = tk.StringVar()
+        self.options = []
+        for i in range(4):
+            rb = tk.Radiobutton(self.question_frame, text="", variable=self.var, value="", font=("Arial", 14), bg="#f0f8ff", anchor='w')
+            rb.pack(fill='x', padx=50, pady=2)
+            self.options.append(rb)
+
+        self.next_button = tk.Button(self.master, text="Next", command=self.next_question, bg="#007acc", fg="white", font=("Arial", 14))
+        self.next_button.pack(pady=10)
+
+        self.leaderboard_button = tk.Button(self.master, text="View Leaderboard", command=self.show_leaderboard, font=("Arial", 12), bg="#28a745", fg="white")
+        self.leaderboard_button.pack(pady=5)
+
+    def load_question(self):
+        q = questions[self.qn_index]
+        self.question_label.config(text=f"Q{self.qn_index + 1}: {q['question']}")
+        self.var.set(None)
+        for i, option in enumerate(q['options']):
+            self.options[i].config(text=option, value=option)
+
+    def next_question(self):
+        selected = self.var.get()
+        if not selected:
+            messagebox.showwarning("No Selection", "Please select an answer.")
+            return
+
+        self.user_answers.append(selected)
+        if selected == questions[self.qn_index]['answer']:
+            self.score += 1
+
+        self.qn_index += 1
+        if self.qn_index == len(questions):
+            self.show_result()
+        else:
+            self.load_question()
+
+    def show_result(self):
+        total = len(questions)
+        wrong = total - self.score
+        percentage = (self.score / total) * 100
+
+        self.save_to_leaderboard(percentage)
+
+        message = f"🎉 Test Completed!\n\nName: {self.name}\nCorrect: {self.score}\nWrong: {wrong}\nScore: {percentage:.2f}%"
+        messagebox.showinfo("Result", message)
+        self.master.destroy()
+
+    def save_to_leaderboard(self, percentage):
+        if not os.path.exists(LEADERBOARD_FILE):
+            with open(LEADERBOARD_FILE, "w", newline="") as f:
+                writer = csv.writer(f)
+                writer.writerow(["Name", "Score", "Percentage"])
+
+        with open(LEADERBOARD_FILE, "a", newline="") as f:
+            writer = csv.writer(f)
+            writer.writerow([self.name, self.score, f"{percentage:.2f}"])
+
+    def show_leaderboard(self):
+        if not os.path.exists(LEADERBOARD_FILE):
+            messagebox.showinfo("Leaderboard", "No data available yet.")
+            return
+
+        leaderboard = tk.Toplevel(self.master)
+        leaderboard.title("Leaderboard")
+        leaderboard.geometry("400x300")
+
+        tree = ttk.Treeview(leaderboard, columns=("Name", "Score", "Percentage"), show="headings")
+        tree.heading("Name", text="Name")
+        tree.heading("Score", text="Score")
+        tree.heading("Percentage", text="Percentage")
+        tree.pack(expand=True, fill="both")
+
+        with open(LEADERBOARD_FILE, newline="") as f:
+            reader = csv.DictReader(f)
+            rows = sorted(reader, key=lambda x: float(x["Percentage"]), reverse=True)
+            for row in rows:
+                tree.insert("", "end", values=(row["Name"], row["Score"], row["Percentage"]))
+
+# Run the app
+if __name__ == "__main__":
+    root = tk.Tk()
+    app = QuizApp(root)
+    root.mainloop()
